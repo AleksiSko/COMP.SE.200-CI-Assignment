@@ -1,0 +1,55 @@
+# CI: tests + V8 LCOV coverage + Coveralls upload
+# Action versions verified from GitHub releases / Coveralls README (2026-12-01):
+# - actions/checkout@v7.0.1
+# - actions/setup-node@v7.1.0
+# - coverallsapp/github-action@v2 (universal coverage reporter; `file` + `format: lcov`)
+# - actions/upload-artifact@v7.0.2
+#
+# Choice: a single `npm run test:coverage` step provides both console test results and LCOV.
+# Coverage is still written when tests fail because vitest.config.js sets coverage.reportOnFailure.
+#
+# Coveralls runs with `if: always()` so LCOV can upload after a red suite, but this does NOT
+# mark the job green: a failing test step still fails the workflow (no continue-on-error).
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test-and-coverage:
+    name: Test, coverage, Coveralls
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '22.14.0'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests with coverage
+        run: npm run test:coverage
+
+      - name: Upload LCOV artifact
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: lcov-report
+          path: coverage/lcov.info
+          if-no-files-found: warn
+
+      - name: Publish coverage to Coveralls
+        if: always()
+        uses: coverallsapp/github-action@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          file: ./coverage/lcov.info
+          format: lcov
